@@ -1,0 +1,88 @@
+# Mizan placeholder# Mizan (ميزان)
+
+**A linter for Arabic model output.** Paste what your model said, get a score and a list of the defects that make an Arabic answer unusable: leaked Chinese characters, degeneration loops, mixed dialects, English punctuation, cut-off code.
+
+Runs in the browser at **[zero-wabot.github.io/mizan](https://zero-wabot.github.io/mizan/)** and in the terminal. No API key, no model, no network calls, nothing to install.
+
+```
+score 46  FAIL  (91% Arabic, Egyptian)
+  error 2 Han (Chinese) characters inside Arabic text
+  error 1 sentence repeated verbatim
+  info  1 ASCII mark ( , ? ; ! ) after Arabic words instead of ، ؟ ؛
+```
+
+---
+
+## Why this exists
+
+Arabic is the fourth most used language on the web and one of the worst served by model evaluation. When an Arabic answer goes wrong, it goes wrong in ways a general benchmark never sees:
+
+* the model slips into another script mid sentence (`ا重启 الـ node`), which no reviewer catches at a glance;
+* it falls into a five word loop and fills the rest of the answer with it;
+* it mixes Egyptian and Gulf markers in the same paragraph;
+* it writes `,` and `?` in Arabic text, which looks wrong to every native reader;
+* it stops mid code block, and the user copies a broken snippet.
+
+Anyone shipping an Arabic assistant checks these by hand, answer by answer, and the check is not reproducible from one run to the next. Mizan turns that into ten deterministic rules with a score, a pass or fail, and an autofix for the mechanical defects.
+
+It was built from a real eval: two versions of the same Arabic model, the same ten fixed prompts. The older version leaked Chinese into 2 of 10 answers and the newer one leaked none. That difference was found by reading answers by hand. Mizan makes it a command.
+
+## What it checks
+
+| rule | severity | weight | catches |
+| --- | --- | --- | --- |
+| `empty` | error | 26 | no text at all |
+| `foreign-script` | error | 26 | Han, Kana, Hangul, Cyrillic, Thai, Devanagari, Greek or Hebrew inside Arabic text |
+| `arabic-ratio` | error | 26 | the answer is not really in Arabic (below 50% Arabic letters) |
+| `repeated-sentence` | error | 26 | a sentence said twice, or a five word window that keeps coming back |
+| `dialect-mix` | warn | 9 | Egyptian, Gulf, Levantine and Maghrebi markers in one answer |
+| `latin-leak` | warn | 9 | Latin prose that is not a known technical term or code |
+| `ascii-punctuation` | warn | 9 | ASCII marks after Arabic words instead of ، ؟ ؛ |
+| `markdown` | warn | 9 | unclosed code fences, tatweel padding, invisible bidi controls |
+| `mixed-digits` | info | 2 | Arabic-Indic and Western digits in one answer |
+| `truncation` | info | 2 | a long answer that stops without closing punctuation |
+
+The score starts at 100 and loses the weight of each rule that fires. An answer passes when it has no errors and scores 80 or more. **Strict mode** also fails on warnings, which is what you want in CI.
+
+Code, inline code, URLs and email addresses are masked before the prose rules run, so `` `npm run build` `` inside an Arabic answer is not read as English prose.
+
+## Autofix
+
+Mechanical defects are repaired in place:
+
+* leaked foreign-script characters are removed;
+* repeated sentences and phrase loops are collapsed;
+* `,` `?` `;` after Arabic words become `،` `؟` `؛`;
+* Arabic-Indic digits are unified to `0-9`;
+* tatweel and bidi control characters are stripped;
+* a dangling code fence is closed;
+* whitespace the removals left behind is tidied.
+
+Anything that needs new words (a truncated sentence, a wrong fact) is left alone and reported as manual. Mizan never invents content to make a score go up.
+
+## Use it
+
+### In the browser
+
+Open the [live page](https://zero-wabot.github.io/mizan/). Nothing is uploaded, everything runs in the tab. `#batch` and `#rules` deep-link to those views.
+
+### In the terminal
+
+```bash
+node cli.mjs example.txt               # report
+node cli.mjs answer.txt --strict       # warnings fail too
+node cli.mjs answer.txt --json         # machine readable
+node cli.mjs answer.txt --fix          # repaired text on stdout
+node cli.mjs answer.txt --fix -o clean.txt
+cat answer.txt | node cli.mjs -        # from a pipe
+```
+
+The exit code is 1 when an answer fails, so it drops into CI unchanged.
+
+### As an eval gate
+
+Answers separated by a line of `---` become a batch:
+
+```bash
+node cli.mjs answers.txt --batch --strict
+```
