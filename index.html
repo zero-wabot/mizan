@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mizan: a linter for Arabic model output</title>
+<meta name="description" content="Mizan checks Arabic LLM answers for leaked foreign scripts, degeneration loops, dialect mixing, wrong punctuation and cut-off output. Runs in your browser, no key, no network." />
+<link rel="stylesheet" href="styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚖️</text></svg>" />
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">م</span>
+    <div>
+      <h1>Mizan <span class="ar">ميزان</span></h1>
+      <p class="tagline">A linter for Arabic model output. Catch the defects before your users do.</p>
+    </div>
+  </div>
+  <nav class="topnav">
+    <a href="#how">How it works</a>
+    <a id="repo-link" href="https://github.com/zero-wabot/mizan" rel="noopener">Code</a>
+    <span class="pill" title="Everything runs locally in this tab">offline · no API key</span>
+  </nav>
+</header>
+
+<main>
+  <section class="tabs" role="tablist" aria-label="Views">
+    <button class="tab active" data-view="single" role="tab" aria-selected="true">Single answer</button>
+    <button class="tab" data-view="batch" role="tab" aria-selected="false">Batch run</button>
+    <button class="tab" data-view="rules" role="tab" aria-selected="false">Rules</button>
+  </section>
+
+  <!-- Single answer -->
+  <section id="view-single" class="view active">
+    <div class="grid">
+      <div class="panel editor">
+        <div class="panel-head">
+          <h2>Model output</h2>
+          <div class="samples" id="samples"></div>
+        </div>
+        <textarea id="input" dir="rtl" spellcheck="false" aria-label="Arabic model output to check"
+          placeholder="Paste an Arabic answer here, or pick a sample above."></textarea>
+        <div class="toolbar">
+          <label class="check"><input type="checkbox" id="strict" /> strict mode (warnings fail too)</label>
+          <div class="actions">
+            <button id="fix-btn" class="btn ghost" title="Repair the mechanical defects">Autofix</button>
+            <button id="json-btn" class="btn ghost" title="Copy the full report as JSON">Copy JSON</button>
+          </div>
+        </div>
+        <p class="hint" id="sample-note"></p>
+      </div>
+
+      <div class="panel report">
+        <div class="score-row">
+          <div class="ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="ring-bg" cx="60" cy="60" r="52" />
+              <circle class="ring-fg" id="ring" cx="60" cy="60" r="52" />
+            </svg>
+            <div class="ring-label"><strong id="score">100</strong><span>/100</span></div>
+          </div>
+          <div class="verdict">
+            <span id="verdict" class="badge pass">PASS</span>
+            <p id="verdict-line">No defects found.</p>
+            <ul class="stats" id="stats"></ul>
+          </div>
+        </div>
+        <h3>Findings</h3>
+        <ul class="findings" id="findings"></ul>
+        <h3>In context</h3>
+        <div class="preview" id="preview" dir="rtl"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Batch -->
+  <section id="view-batch" class="view">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Batch run</h2>
+        <div class="samples"><button class="chip" id="load-batch">Load 11 sample answers</button></div>
+      </div>
+      <p class="hint">One answer per block, separated by a line with three dashes. This is the shape of an eval run: paste the answers, get a pass rate.</p>
+      <textarea id="batch-input" dir="rtl" spellcheck="false" aria-label="Answers to check, separated by ---"></textarea>
+      <div class="toolbar">
+        <label class="check"><input type="checkbox" id="batch-strict" /> strict mode</label>
+        <div class="actions"><button id="run-batch" class="btn">Run</button></div>
+      </div>
+      <div id="batch-summary" class="batch-summary"></div>
+      <table class="batch-table" id="batch-table"></table>
+    </div>
+  </section>
+
+  <!-- Rules -->
+  <section id="view-rules" class="view">
+    <div class="panel">
+      <h2>Rules</h2>
+      <p class="hint">Each rule is deterministic and independent. Weights add up to the penalty that lowers the score from 100.</p>
+      <table class="rules-table" id="rules-table"></table>
+    </div>
+  </section>
+
+  <section id="how" class="panel how">
+    <h2>How it works</h2>
+    <div class="how-grid">
+      <div>
+        <h3>1. It reads, it does not generate</h3>
+        <p>Mizan takes text a model already produced. There is no model inside it, so a verdict is reproducible: the same answer always gets the same score, and a regression in your prompt shows up as a score change.</p>
+      </div>
+      <div>
+        <h3>2. Ten deterministic rules</h3>
+        <p>Foreign-script leakage, Arabic ratio, sentence and phrase loops, dialect mixing, Latin phrase leakage, Arabic punctuation, numeral systems, markdown and bidi controls, truncation, empty output.</p>
+      </div>
+      <div>
+        <h3>3. Autofix for the mechanical ones</h3>
+        <p>Leaked characters, repeated sentences, punctuation, digits and broken fences are repaired in place. Anything that needs new words is left alone and reported as manual, never invented.</p>
+      </div>
+      <div>
+        <h3>4. Same checks in CI</h3>
+        <p>Every rule lives in one module used by this page and by the CLI, so the gate you run on a laptop is the gate you run on every model change.</p>
+      </div>
+    </div>
+    <pre class="code"><code>node cli.mjs answers.txt --strict --json
+node cli.mjs answers.txt --fix -o answers.clean.txt</code></pre>
+  </section>
+</main>
+
+<footer>
+  <p>Mizan is an open-source dev tool for Arabic model output. No network calls, no keys, nothing leaves this tab. MIT licensed.</p>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

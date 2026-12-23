@@ -1,4 +1,4 @@
-# Mizan placeholder# Mizan (ميزان)
+# Mizan (ميزان)
 
 **A linter for Arabic model output.** Paste what your model said, get a score and a list of the defects that make an Arabic answer unusable: leaked Chinese characters, degeneration loops, mixed dialects, English punctuation, cut-off code.
 
@@ -86,3 +86,51 @@ Answers separated by a line of `---` become a batch:
 ```bash
 node cli.mjs answers.txt --batch --strict
 ```
+
+```
+answers.txt  7/11 pass  mean 91  (strict)
+   1. pass  100  clean
+   2. fail   74  2 Han (Chinese) characters inside Arabic text
+   3. fail   74  1 sentence repeated verbatim
+```
+
+Run it after every prompt or model change and watch the pass rate instead of re-reading the same ten answers.
+
+### From code
+
+```js
+import { analyze, fix, lintBatch } from './mizan.mjs';
+
+const report = analyze(answer, { strict: true });
+if (!report.pass) console.log(report.findings);
+
+const repaired = fix(answer);
+console.log(repaired.before.score, '->', repaired.after.score);
+
+const run = lintBatch(answers);   // { passed, failed, passRate, meanScore, results }
+```
+
+## How it is built
+
+* `mizan.mjs` is the whole engine: character classes, dialect markers, the ten rules, scoring, autofix, batch. Plain ES module, no dependencies.
+* `app.mjs` and `styles.css` are the page. It imports the same module the CLI does, so the browser verdict and the CI verdict cannot drift apart.
+* `cli.mjs` is a thin terminal wrapper with colors, `--json` and `--fix`.
+* `test.mjs` has 17 tests over the rules and the autofix, including the real script-leak case.
+
+```bash
+npm test        # 17 tests, node:test, no install needed
+```
+
+Zero runtime dependencies. Node 18 or newer for the CLI.
+
+## Limits
+
+Mizan judges the surface of an answer, not its meaning. It cannot tell you that a fact is wrong, that the tone is off, or that the answer is unhelpful; a fluent, wrong answer can score 100. It is a floor, not a replacement for reading output. Dialect detection is marker-based, so short answers may land on `unknown`, and an answer that mixes registers on purpose will be flagged.
+
+## Tools used
+
+Built with an AI coding assistant (Instinct) for the code, from a spec and a real Arabic eval set provided by ZERO. No model runs inside the tool. Everything else is plain JavaScript, HTML and CSS, with `node:test` for the tests and GitHub Pages for hosting.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

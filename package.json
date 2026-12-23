@@ -1,0 +1,15 @@
+{
+  "name": "mizan",
+  "version": "1.0.0",
+  "description": "A linter for Arabic model output: leaked scripts, degeneration loops, dialect mixing, punctuation, truncation.",
+  "type": "module",
+  "bin": { "mizan": "./cli.mjs" },
+  "scripts": {
+    "test": "node --test test.mjs",
+    "lint": "node cli.mjs example.txt",
+    "serve": "python3 -m http.server 8080"
+  },
+  "keywords": ["arabic", "llm", "linter", "nlp", "devtools", "eval"],
+  "license": "MIT",
+  "engines": { "node": ">=18" }
+}
